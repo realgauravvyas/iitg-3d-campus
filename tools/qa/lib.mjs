@@ -47,7 +47,13 @@ export async function openGame({ width = 1280, height = 800, sound = false, offl
   page.on('request', (r) => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
   if (offline) await page.setOfflineMode(true);
   await page.goto(process.env.QA_URL || pathToFileURL(GAME_FILE).href);
-  await page.waitForFunction(() => !document.getElementById('menu').hidden || /Could not/.test(document.getElementById('loadmsg').textContent), { timeout: 240000 });
+  try {
+    await page.waitForFunction(() => !document.getElementById('menu').hidden || /Could not/.test(document.getElementById('loadmsg').textContent), { timeout: Number(process.env.QA_LOAD_TIMEOUT) || 240000 });
+  } catch (e) {
+    const lm = await page.$eval('#loadmsg', (el) => el.textContent).catch(() => '(loading message unavailable)');
+    await browser.close();
+    throw new Error(`Game startup did not finish: ${e.message}\nLast loading message: ${lm}\n${errs.join('\n')}`);
+  }
   const lm = await page.$eval('#loadmsg', (e) => e.textContent);
   if (/Could not/.test(lm)) { await browser.close(); throw new Error('The game failed to load: ' + lm + '\n' + errs.join('\n')); }
   const ev = (f, ...a) => page.evaluate(f, ...a);
