@@ -29,9 +29,9 @@ export function findChrome() {
 
 /**
  * Launches the browser and opens the game, waiting until its start menu is up.
- * Returns { browser, page, errs, ev, press, state, close } where `errs` collects page errors.
+ * Returns { browser, page, errs, requests, ev, press, state, close } where `errs` collects page errors.
  */
-export async function openGame({ width = 1280, height = 800, sound = false } = {}) {
+export async function openGame({ width = 1280, height = 800, sound = false, offline = false } = {}) {
   if (!existsSync(GAME_FILE) && !process.env.QA_URL) throw new Error('dist/IITG_Campus_3D.html is missing: run `npm run build` first.');
   const gpu = process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'];
   const browser = await puppeteer.launch({
@@ -41,9 +41,11 @@ export async function openGame({ width = 1280, height = 800, sound = false } = {
     defaultViewport: { width, height },
   });
   const page = await browser.newPage();
-  const errs = [];
+  const errs = [], requests = [];
   page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('[console] ' + m.text().slice(0, 300)); });
+  page.on('request', (r) => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
+  if (offline) await page.setOfflineMode(true);
   await page.goto(process.env.QA_URL || pathToFileURL(GAME_FILE).href);
   await page.waitForFunction(() => !document.getElementById('menu').hidden || /Could not/.test(document.getElementById('loadmsg').textContent), { timeout: 240000 });
   const lm = await page.$eval('#loadmsg', (e) => e.textContent);
@@ -51,7 +53,7 @@ export async function openGame({ width = 1280, height = 800, sound = false } = {
   const ev = (f, ...a) => page.evaluate(f, ...a);
   const press = async (code, ms = 120) => { await page.keyboard.down(code); await sleep(ms); await page.keyboard.up(code); await sleep(250); };
   const state = () => ev(() => { const g = window.__game, P = g.player.pos, W = g.world; return { mode: g.mode, x: Math.round(P.x), z: Math.round(P.z), inWater: !!(W.waterAt(P.x, P.z) && W.waterAt(P.x, P.z).kind !== 'pool'), inBuilding: !!W.buildingAt(P.x, P.z), inside: W.insideCampus(P.x, P.z) }; });
-  return { browser, page, errs, ev, press, state, sleep, close: () => browser.close() };
+  return { browser, page, errs, requests, ev, press, state, sleep, close: () => browser.close() };
 }
 
 /** A standard test character, on foot at a chosen hour with clear weather. */

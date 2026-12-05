@@ -73,7 +73,8 @@ export class Screens {
     };
     draw(null);
     const img = new Image(); img.crossOrigin = 'anonymous'; img.onload = () => draw(img); img.src = `https://i.ytimg.com/vi/${c.video.id}/hqdefault.jpg`;
-    c.mesh.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    c.cardMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    c.mesh.material = c.cardMat;
   }
 
   /** YouTube's embedded player refuses pages without an http(s) origin (error 153 on file://) */
@@ -177,6 +178,10 @@ export class Screens {
     if (c.pres) { this.stopPresent(); }
     if (c.obj) { this.scene.remove(c.obj); c.obj.element.remove(); }
     if (c.mesh && c.poster) c.mesh.material = c.poster;
+    // Offline / failed YouTube cards own both their material and canvas texture.
+    // The poster and the transparent-hole material are shared and must stay alive.
+    c.cardMat?.dispose(); c.cardTex?.dispose();
+    c.cardMat = null; c.cardTex = null;
     this.cur = null;
     this.css.domElement.style.display = 'none';
   }

@@ -19,7 +19,7 @@ If you want a commercial version, replace the ground picture and rebuild.
 ## Software and fonts
 
 - [three.js](https://threejs.org): © three.js authors, MIT licence (its notice is kept at the end of the built file).
-- Fonts Hind and Teko: SIL Open Font License 1.1, loaded from Google Fonts.
+- Fonts Hind (© 2014 Indian Type Foundry) and Teko (© 2023 The Teko Project Authors): SIL Open Font License 1.1. The WOFF2 files in `src/fonts/` come from Google Fonts and are embedded in the built game, along with their licence texts, so the interface also keeps its typography offline.
 - Build and test tools (esbuild, puppeteer-core): MIT and Apache-2.0, used only in development.
 
 ## Made for the game

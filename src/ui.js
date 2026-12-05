@@ -108,10 +108,11 @@ export class UI {
   toggleKeys() { this.keysVisible = !this.keysVisible; $('keys').hidden = !this.keysVisible; }
 
   hud({ loc, heading, y, hour, day, weather, speed, alt, mode }) {
-    $('locname').textContent = loc;
+    if ($('locname').textContent !== loc) $('locname').textContent = loc;
     const ck = `${day ? day.slice(0, 3) + ' ' : ''}${formatTime(hour)}${weather ? ' · ' + weather : ''}`;
     if ($('clock').textContent !== ck) $('clock').textContent = ck;
-    $('elev').textContent = `${Math.round(y + ELEV0)} m above sea level`;
+    const elev = `${Math.round(y + ELEV0)} m above sea level`;
+    if ($('elev').textContent !== elev) $('elev').textContent = elev;
     const W = 40, per = 15;
     const px = ((heading + 360) / per) * W; // strip starts at -360 deg
     $('strip').style.transform = `translateX(${(this.tapeW ||= $('tape').clientWidth) / 2 - px - W / 2}px)`;
@@ -119,12 +120,15 @@ export class UI {
     if (mode === 'bike' || mode === 'fly' || mode === 'bus') {
       sp.hidden = false;
       const kmh = Math.round(Math.abs(speed) * 3.6);
-      sp.innerHTML = `<div><b>${kmh}</b><small>km/h</small></div>` + (mode === 'fly' ? `<div><b>${Math.round(alt)}</b><small>m above ground</small></div>` : '');
-    } else sp.hidden = true;
+      const speedHtml = `<div><b>${kmh}</b><small>km/h</small></div>` + (mode === 'fly' ? `<div><b>${Math.round(alt)}</b><small>m above ground</small></div>` : '');
+      if (speedHtml !== this._speedHtml) { sp.innerHTML = speedHtml; this._speedHtml = speedHtml; }
+    } else { sp.hidden = true; this._speedHtml = ''; }
     const p = this.g.progress;
-    $('c-lm').textContent = `${p.discovered.size}/${this.g.world.landmarks.length}`;
-    const hs = this.g.world.landmarks.filter((l) => l.kind === 'hostel');
-    $('c-chai').textContent = `${hs.filter((l) => p.discovered.has(l.id)).length}/${hs.length}`;
+    const lmCount = `${p.discovered.size}/${this.g.world.landmarks.length}`;
+    if ($('c-lm').textContent !== lmCount) $('c-lm').textContent = lmCount;
+    const hs = this._hostels ||= this.g.world.landmarks.filter((l) => l.kind === 'hostel');
+    const hostelCount = `${hs.reduce((n, l) => n + (p.discovered.has(l.id) ? 1 : 0), 0)}/${hs.length}`;
+    if ($('c-chai').textContent !== hostelCount) $('c-chai').textContent = hostelCount;
   }
 
   /** the frame-rate counter (Display settings); null hides it */
@@ -171,7 +175,7 @@ export class UI {
   /** Not enough cash or card balance: offer to borrow from a friend (then `retry` the purchase). */
   payShort(n, why, retry) {
     const P = this.g.progress;
-    document.getElementById('paydlg')?.remove();
+    this.payClose?.();
     const need = Math.ceil((n - P.coins - P.bank) / 500) * 500;
     const can = P.debt + need <= LOAN_LIMIT;
     const friend = P.lender || 'a friend';
@@ -184,7 +188,11 @@ export class UI {
     document.body.appendChild(el);
     this.g.input.exitLock?.();
     this.g.audio.bump?.();
-    const close = () => { el.remove(); window.removeEventListener('keydown', key, true); };
+    const close = () => {
+      el.remove(); window.removeEventListener('keydown', key, true);
+      if (this.payClose === close) this.payClose = null;
+    };
+    this.payClose = close;
     const ok = () => { close(); if (P.borrow(need) > 0 && retry) retry(); else if (!retry) this.toast(`Borrowed ${rupees(need)}. Try again now.`, 'info'); };
     const key = (e) => {
       if (e.code === 'Digit1' && can) { e.preventDefault(); e.stopImmediatePropagation(); ok(); }
@@ -732,8 +740,11 @@ export class UI {
   anyOpen() { return OVERLAYS.some((id) => $(id) && !$(id).hidden); }
   closeAll() {
     const wasCustom = !$('custom').hidden;
+    const restoreFocus = document.activeElement?.closest?.('.overlay');
+    this.payClose?.();
     for (const id of OVERLAYS) if ($(id)) $(id).hidden = true;
     if (wasCustom) this.g.endCustom();
+    if (restoreFocus) (this.g.mode === 'title' ? $('b-start') : $('c')).focus();
   }
   wire() {
     $('map-close').onclick = () => this.closeAll();

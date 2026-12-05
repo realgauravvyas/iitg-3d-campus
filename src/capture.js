@@ -35,22 +35,31 @@ export class Capture {
       const tx = d.transaction('shots', 'readonly');
       const req = tx.objectStore('shots').getAll();
       req.onsuccess = () => { this.session = req.result.slice(-60).map((r) => ({ ...r, url: URL.createObjectURL(r.blob) })); };
+      tx.oncomplete = () => d.close();
     } catch { /* no IndexedDB (private window): photos last for this session */ }
   }
   async store(rec) {
     rec.url = URL.createObjectURL(rec.blob);
     this.session.push(rec);
+    // Keep memory bounded just like the gallery load limit; persisted shots remain in IndexedDB.
+    for (const old of this.session.splice(0, Math.max(0, this.session.length - 60))) URL.revokeObjectURL(old.url);
     try {
       const d = await db();
       const tx = d.transaction('shots', 'readwrite');
       const { url, ...plain } = rec;
       const req = tx.objectStore('shots').add(plain);
       req.onsuccess = () => { rec.id = req.result; };
+      tx.oncomplete = () => d.close();
     } catch { /* session only */ }
   }
   async remove(rec) {
     this.session = this.session.filter((r) => r !== rec);
-    try { const d = await db(); d.transaction('shots', 'readwrite').objectStore('shots').delete(rec.id); } catch { /* ignore */ }
+    URL.revokeObjectURL(rec.url);
+    try {
+      const d = await db(), tx = d.transaction('shots', 'readwrite');
+      tx.objectStore('shots').delete(rec.id);
+      tx.oncomplete = () => d.close();
+    } catch { /* ignore */ }
   }
 
   /** request a photo: grabbed right after the next render so the canvas is intact */
@@ -105,9 +114,17 @@ export class Capture {
     return best;
   }
 
+  stopVideo() {
+    const mr = this.rec;
+    if (!mr || this.recStopping || mr.state === 'inactive') return false;
+    this.recStopping = true;
+    try { mr.stop(); return true; }
+    catch { this.recStopping = false; return false; }
+  }
+
   toggleVideo() {
     const g = this.g;
-    if (this.rec) { this.rec.stop(); return; }
+    if (this.rec) { this.stopVideo(); return; }
     const canvas = g.renderer.domElement;
     if (!canvas.captureStream || !window.MediaRecorder) { g.ui.toast('Video recording is not supported in this browser.', 'warn'); return; }
     const mc = document.createElement('canvas'); mc.width = canvas.width; mc.height = canvas.height;
@@ -124,14 +141,16 @@ export class Capture {
     const mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6, audioBitsPerSecond: 160e3 } : undefined);
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     mr.onstop = () => {
+      if (this.rec === mr) this.rec = null;
+      this.recStopping = false;
       this.mirror = null;
+      stream.getTracks().forEach((t) => t.stop());
       if (tap) { try { A.out.disconnect(tap); } catch { /* already gone */ } }
       const blob = new Blob(chunks, { type: (type || 'video/webm').split(';')[0] });
       const secs = Math.round((performance.now() - this.recStart) / 1000);
       this.store({ blob, kind: 'video', name: `IITG-video-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.${type.includes('mp4') ? 'mp4' : 'webm'}`, date: Date.now(), secs });
       g.ui.toast(`${secs} s video saved to your gallery (Journal).`, 'info', 'Recording stopped');
       g.ui.rec(false);
-      this.rec = null;
     };
     mr.start(500);
     this.rec = mr;
@@ -143,7 +162,7 @@ export class Capture {
     if (this.rec) {
       const s = (performance.now() - this.recStart) / 1000;
       this.g.ui.recTime(s);
-      if (s > 90) this.rec.stop();
+      if (s > 90) this.stopVideo();
     }
   }
 

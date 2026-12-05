@@ -13,3 +13,4 @@ tools/qa/steps.json linguist-generated=false
 # binary
 *.jpg binary
 *.png binary
+*.woff2 binary

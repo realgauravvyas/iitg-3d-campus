@@ -11,6 +11,8 @@ import { CATEGORIES, TOPICS, STATUS } from '../../src/guide/data.js';
 import { isRoll, cleanRoll } from '../../src/roll.js';
 import { LINES, SHARED, Talker } from '../../src/dialogue.js';
 import { render as renderFeatures } from '../../tools/gen-features.mjs';
+import { PostFX } from '../../src/postfx.js';
+import { Capture } from '../../src/capture.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('ok  ', name); };
@@ -26,6 +28,23 @@ test('a sweep through a wall is blocked, a sweep beside it is not', () => { asse
 test('a courtyard (a hole in the footprint) is open, its walls are not', () => { b = box(0, 0, 10, 10, [[2, 2, 8, 2, 8, 8, 2, 8]]); assert(!footprintBlocked(w, 5, 5, 0, 1, 1)); assert(footprintBlocked(w, 2.2, 5, 0, 1, 0.5)); });
 test('a thin wall cannot be skipped between two frames', () => { b = box(-0.02, -5, 0.02, 5); assert(sweepBlocked(w, { x: -4, z: 0, yaw: 0 }, { x: 4, z: 0, yaw: 0 }, 0.2, 0.2)); });
 test('turning on the spot beside a post is caught', () => { b = box(2, -0.1, 2.2, 0.1); assert(sweepBlocked(w, { x: 0, z: 0, yaw: 0 }, { x: 0, z: 0, yaw: Math.PI }, 2.5, 0.4)); });
+
+// ---- resource safeguards that do not need a graphics context
+test('Low quality allocates no post-processing chain and renders directly', () => {
+  let draws = 0;
+  const renderer = { getSize: (v) => v.set(1280, 720), getPixelRatio: () => 1, render: () => { draws++; } };
+  const fx = new PostFX(renderer, {}, {}, 'low');
+  assert.equal(fx.enabled, false); assert.equal(fx.composer, undefined); assert.equal(fx.bloom, undefined);
+  fx.resize(); fx.setLook({}); fx.render(0);
+  assert.equal(draws, 1); fx.keepOutOfAO({});
+});
+
+test('video stop is idempotent, including an already inactive recorder', () => {
+  const c = new Capture({}); let stops = 0;
+  c.rec = { state: 'recording', stop() { stops++; this.state = 'inactive'; } };
+  assert.equal(c.stopVideo(), true); assert.equal(c.stopVideo(), false); assert.equal(stops, 1);
+  c.recStopping = false; assert.equal(c.stopVideo(), false); assert.equal(stops, 1);
+});
 
 // ---- what people say: every kind of person has more than a hundred things to say, none twice, none with a company name in it
 test('every role has at least 100 things to say, all different, and no brand names', () => {

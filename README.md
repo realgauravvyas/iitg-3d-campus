@@ -193,26 +193,30 @@ rebuild.bat            # reprocess data/raw -> data/, then bundle dist/
 rebuild.bat fresh      # also re-download OSM, Overture, elevation, land cover, imagery
 ```
 
-`dist/artifact.html` (not committed) is the same page without the `<html>/<head>/<body>` wrapper, for sharing as a Claude Artifact; it is not needed to play.
+`dist/artifact.html` (not committed) is the same page without the `<html>/<head>/<body>` wrapper, for sharing as a Claude Artifact; it is not needed to play. The Hind and Teko fonts and their licences are embedded too: opening either file makes no Google Fonts request and keeps the same typography offline.
 
 ## Tests
 
 ```
 npm run build
-npm test               # everything below, about ten minutes
+npm test               # everything below, about fifteen minutes
 npm run test:unit      # only the logic tests: a few seconds, no browser
+npm run test:offline   # only standalone offline startup and the embedded fonts
+npm run test:resources # only resource cleanup and keyboard accessibility checks
 npm run test:play      # only the play-through
 npm run screenshots    # retake the pictures in docs/images
 ```
 
-- **Logic** (`tools/qa/unit-tests.mjs`, 23 tests): vehicle clearance geometry; on the real data the road network, two-lane roads, the View Point trail, the gates and the bus tour (it never clips a building), the swimming pool's size, and the Game Guide catalogue, including that `FEATURES.md` is up to date.
+- **Logic** (`tools/qa/unit-tests.mjs`, 25 tests): vehicle clearance geometry; Low quality's allocation-free post-processing path; idempotent video stopping; on the real data the road network, two-lane roads, the View Point trail, the gates and the bus tour (it never clips a building), the swimming pool's size, and the Game Guide catalogue, including that `FEATURES.md` is up to date.
+- **Offline** (`offline.mjs`): the standalone HTML starts with the browser offline, makes no external requests, and loads every embedded font.
+- **Resources and keyboard** (`resources.mjs`, 11 checks): real video recording and track cleanup; avatar texture/material disposal and height updates; title-card disposal; replacement payment dialogs; title and Pause keyboard navigation/focus; and reduced-motion behaviour.
 - **Play-through** (`tools/qa/steps.json`, 178 steps): in headless Chrome: walking, cycling, every vehicle, the gates, OneStop, the mess from paying to returning the plate, the halls and presenter PCs (and Present / share screen), the library desk, gym and pharmacy, the pool, every hostel's courts and facilities wing, the wash area's taps, the Lake Circle, the stands, the Academic Complex front, Domino's and KFC, the Game Guide, the Info panel and the menus.
 - **Vehicles** (`vehicles.mjs`, 40 checks): you can always get out of a bicycle, scooter or car (even moving, with the throttle held), an e-rickshaw, campus buggy, auto or taxi (stopped or moving, a double press of E, the on-screen Get off button), a boat (even in the middle of the lake: you swim ashore), a bus or a tour.
 - **Placement** (`placement.mjs`): nothing stands where it should not: the café, stall counters, the flag bed, traffic islands and every parked cycle.
 - **People** (`npc-audit.mjs`): tens of thousands of samples; nobody walks through a building or into water.
 - **Drawing budget** (`perf.mjs`): the draw calls and triangles in the busiest views (the first view, the Academic area, the View Point ...) stay under a budget, far trees come in three levels of detail and small far things have a draw distance. Counted, not timed, so it means the same on every computer.
 
-The browser checks need Node 22.12 or newer (for puppeteer-core) and Google Chrome, Chromium or Edge; set `CHROME_PATH` if yours is in an unusual place.
+The browser checks need Node 22.12 or newer (for puppeteer-core) and Google Chrome, Chromium or Edge; set `CHROME_PATH` if yours is in an unusual place. GitHub Actions runs the build, logic, offline and resource/keyboard checks on pushes to `main` and on pull requests (`.github/workflows/ci.yml`).
 
 ## Project layout
 

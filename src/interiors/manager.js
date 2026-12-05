@@ -125,6 +125,7 @@ export class Interiors {
     };
     const plan = (TEMPLATES[tname] || TEMPLATES.generic)(ctx);
     this.plan = plan; this.ctx = ctx; this.b = b; this.site = site; this.kind = tname;
+    this.plates = null; this.plateKey = null;
     if (key) this.key = key; else if (!opts.template) this.key = null;
     this.group = plan.build(O);
     // the mess at meal time: students walk in, pay, queue, eat and leave
@@ -253,16 +254,24 @@ export class Interiors {
       for (const o of s.opts || []) opts |= bit(o);
       this.people.push({ x: s.x + O.x, y: O.y + (s.y ?? plan.floorAt(s.z)), z: s.z + O.z, yaw: s.yaw, anim: s.anim, phase: rnd() * 6, speed: 0, extra: s.extra ?? (s.clap ? 1 : 0), look: this.looks[i], opts: this.looks[i].opts | opts, spot: s });
     });
-    // thalis on the tables in front of diners
-    if (this.plates) { this.group.remove(this.plates); this.plates.geometry.dispose(); }
+    // Thalis only need rebuilding when the seated diners change, not every eight seconds.
     const diners = this.people.filter((p) => p.spot.plate);
-    if (diners.length) {
-      const geo = new THREE.CylinderGeometry(0.16, 0.15, 0.02, 16);
-      const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xc7ccd1, metalness: 0.7, roughness: 0.3 }), diners.length);
-      const M = new THREE.Matrix4();
-      diners.forEach((p, i) => { M.makeTranslation(p.x - O.x + Math.sin(p.yaw) * 0.42, 0.78, p.z - O.z + Math.cos(p.yaw) * 0.42); im.setMatrixAt(i, M); });
-      this.plates = im;
-      this.group.add(im);
+    const plateKey = diners.map((p) => `${p.x},${p.z},${p.yaw}`).join('|');
+    if (plateKey !== this.plateKey) {
+      if (this.plates) {
+        this.group.remove(this.plates);
+        this.plates.geometry.dispose(); this.plates.material.dispose();
+        this.plates = null;
+      }
+      if (diners.length) {
+        const geo = new THREE.CylinderGeometry(0.16, 0.15, 0.02, 16);
+        const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xc7ccd1, metalness: 0.7, roughness: 0.3 }), diners.length);
+        const M = new THREE.Matrix4();
+        diners.forEach((p, i) => { M.makeTranslation(p.x - O.x + Math.sin(p.yaw) * 0.42, 0.78, p.z - O.z + Math.cos(p.yaw) * 0.42); im.setMatrixAt(i, M); });
+        this.plates = im;
+        this.group.add(im);
+      }
+      this.plateKey = plateKey;
     }
     this.setLocal();
   }

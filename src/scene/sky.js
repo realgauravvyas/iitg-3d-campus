@@ -19,7 +19,7 @@ function dayOfYear(d) {
 }
 
 /** Sun direction (world: x east, y up, -z north) for IST decimal hour today. */
-export function sunDirection(hourIST, date = new Date()) {
+export function sunDirection(hourIST, date = new Date(), out = new THREE.Vector3()) {
   const N = dayOfYear(date);
   const B = ((2 * Math.PI) / 365) * (N - 81);
   const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); // minutes
@@ -29,7 +29,7 @@ export function sunDirection(hourIST, date = new Date()) {
   const sinAlt = Math.sin(LAT) * Math.sin(decl) + Math.cos(LAT) * Math.cos(decl) * Math.cos(H);
   const alt = Math.asin(sinAlt);
   const A = Math.atan2(-Math.cos(decl) * Math.sin(H), (Math.sin(decl) - sinAlt * Math.sin(LAT)) / Math.cos(LAT));
-  return { dir: new THREE.Vector3(Math.sin(A) * Math.cos(alt), Math.sin(alt), -Math.cos(A) * Math.cos(alt)), alt, az: A };
+  return { dir: out.set(Math.sin(A) * Math.cos(alt), Math.sin(alt), -Math.cos(A) * Math.cos(alt)), alt, az: A };
 }
 
 export function formatTime(h) {
@@ -99,14 +99,14 @@ const SKY_KEYS = [
   { a: 16, top: 0x3f79c4, hor: 0xbcd3e6, bot: 0x8898a6 },
   { a: 60, top: 0x2f6fc2, hor: 0xb2cfe6, bot: 0x8b9cab },
 ];
-function skyColors(altDeg, out) {
+function skyColors(altDeg, out, tmp) {
   let i = 0;
   while (i < SKY_KEYS.length - 2 && altDeg > SKY_KEYS[i + 1].a) i++;
   const A = SKY_KEYS[i], B = SKY_KEYS[i + 1];
   const t = clamp((altDeg - A.a) / (B.a - A.a), 0, 1);
-  out.top.set(A.top).lerp(new THREE.Color(B.top), t);
-  out.horizon.set(A.hor).lerp(new THREE.Color(B.hor), t);
-  out.bottom.set(A.bot).lerp(new THREE.Color(B.bot), t);
+  out.top.set(A.top).lerp(tmp.top.set(B.top), t);
+  out.horizon.set(A.hor).lerp(tmp.horizon.set(B.hor), t);
+  out.bottom.set(A.bot).lerp(tmp.bottom.set(B.bot), t);
 }
 
 export function buildSky(renderer, scene, quality) {
@@ -164,8 +164,10 @@ export function buildSky(renderer, scene, quality) {
 
   const state = { hour: 8.5, night: 0, day: 1, gold: 0, sunDir: new THREE.Vector3(), lastEnv: '', inside: false };
   const W = { cover: 0.12, dark: 0, fog: 1, rain: 0, flash: 0 };
-  const tmp = new THREE.Color();
-  let time = 0;
+  const tmp = new THREE.Color(), weatherColor = new THREE.Color(), fogColor = new THREE.Color();
+  const paletteTmp = { top: new THREE.Color(), horizon: new THREE.Color(), bottom: new THREE.Color() };
+  const insideLight = new THREE.Vector3(0.18, 1, 0.12).normalize(), moonLight = new THREE.Vector3(-0.3, 0.8, 0.4).normalize();
+  let time = 0, dirty = true, lastAppliedHour = NaN, lastInside = null, lastFlash = 0;
 
   function apply() {
     if (state.inside) {
@@ -177,15 +179,14 @@ export function buildSky(renderer, scene, quality) {
       scene.environmentIntensity = 0.12;
       starMat.opacity = 0; moon.visible = false;
     }
-    const { dir, alt } = sunDirection(state.hour);
-    state.sunDir.copy(dir);
+    const { dir, alt } = sunDirection(state.hour, new Date(), state.sunDir);
     const altDeg = alt * 180 / Math.PI;
     const day = clamp((altDeg + 4) / 14, 0, 1);            // 0 night .. 1 day
     const gold = clamp(1 - Math.abs(altDeg - 6) / 12, 0, 1) * day * (1 - W.dark);
     state.day = day; state.gold = gold;
     state.night = 1 - clamp((altDeg + 6) / 10, 0, 1);
     if (state.inside) return;
-    skyColors(altDeg, { top: u.top.value, horizon: u.horizon.value, bottom: u.bottom.value });
+    skyColors(altDeg, { top: u.top.value, horizon: u.horizon.value, bottom: u.bottom.value }, paletteTmp);
     u.sunDir.value.copy(dir);
     u.sunColor.value.setHSL(0.09 - gold * 0.04, 0.6 + gold * 0.3, 0.75);
     u.glow.value = altDeg > -4 ? 1 : 0;
@@ -202,14 +203,14 @@ export function buildSky(renderer, scene, quality) {
     // nights are dark but readable: a little more moonlit sky light
     hemi.intensity = (lerp(0.55, 0.62, day) + gold * 0.25) * (1 + W.dark * 0.35);
     hemi.color.set(day > 0.1 ? (gold > 0.4 ? 0xffd9b0 : 0xcfe3ff) : 0x7c92c8);
-    if (W.dark > 0.3) hemi.color.lerp(new THREE.Color(0xc4ccd6), W.dark);
+    if (W.dark > 0.3) hemi.color.lerp(weatherColor.set(0xc4ccd6), W.dark);
     hemi.groundColor.set(day > 0.1 ? 0x5a5a3a : 0x1b2028);
     if (state.night > 0.5) { // moonlight
       sun.intensity = 0.78 * (1 - W.dark * 0.7);
       sun.color.set(0xa9bcff);
     }
     tmp.copy(u.horizon.value).multiplyScalar(u.gain.value * 0.62);
-    tmp.lerp(new THREE.Color(0.55, 0.58, 0.62).multiplyScalar(lerp(0.12, 1, day)), clamp(W.dark + (W.fog - 1) / 10, 0, 0.85));
+    tmp.lerp(fogColor.setRGB(0.55, 0.58, 0.62).multiplyScalar(lerp(0.12, 1, day)), clamp(W.dark + (W.fog - 1) / 10, 0, 0.85));
     scene.fog.color.copy(tmp);
     scene.fog.density = 0.0002 * W.fog;
     renderer.toneMappingExposure = (lerp(0.66, 0.5, day) + gold * 0.1 + state.night * 0.2) * (1 + W.dark * 0.25);
@@ -227,18 +228,32 @@ export function buildSky(renderer, scene, quality) {
     }
   }
 
+  function applyNow() {
+    apply();
+    lastAppliedHour = state.hour; lastInside = state.inside; dirty = false;
+  }
+
   return {
     sky, sun, hemi, state, W,
-    setHour(h) { state.hour = ((h % 24) + 24) % 24; apply(); },
-    setWeather(w) { W.cover = w.cover; W.dark = w.dark; W.fog = w.fog; W.rain = w.rain; },
-    refresh: apply,
+    setHour(h) {
+      state.hour = ((h % 24) + 24) % 24;
+      // Solar geometry and palette do not need sixty identical calculations a second.
+      if (dirty || state.inside !== lastInside || !Number.isFinite(lastAppliedHour) || Math.abs(state.hour - lastAppliedHour) >= 1 / 240) applyNow();
+    },
+    setWeather(w) {
+      for (const k of ['cover', 'dark', 'fog', 'rain']) if (W[k] !== w[k]) { W[k] = w[k]; dirty = true; }
+    },
+    refresh: applyNow,
     update(dt, focus, camera, flash = 0) {
+      // Lightning temporarily changes the base light, so restore/reapply it during a strike.
+      if (flash > 0.01 || lastFlash > 0.01) applyNow();
+      lastFlash = flash;
       time += dt;
       u.time.value = time;
       u.flash.value = flash;
       if (flash > 0.01) hemi.intensity += flash * 2.5;
       // shadow camera follows the player; snap to texels to stop shimmering
-      const lightDir = state.inside ? new THREE.Vector3(0.18, 1, 0.12).normalize() : state.night > 0.5 ? new THREE.Vector3(-0.3, 0.8, 0.4).normalize() : state.sunDir;
+      const lightDir = state.inside ? insideLight : state.night > 0.5 ? moonLight : state.sunDir;
       const texel = (R * 2) / sun.shadow.mapSize.x;
       const fx = Math.round(focus.x / texel) * texel, fz = Math.round(focus.z / texel) * texel;
       sun.target.position.set(fx, focus.y, fz);

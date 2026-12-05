@@ -7,6 +7,8 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CHECKS = [
   ['Logic: clearance geometry, roads, bus tour', 'unit.mjs'],
+  ['Standalone offline startup and fonts', 'offline.mjs'],
+  ['Resource ownership and keyboard controls', 'resources.mjs'],
   ['End-to-end play-through (steps.json)', 'run.mjs'],
   ['Every vehicle lets you out', 'vehicles.mjs'],
   ['Placement and collisions', 'placement.mjs'],

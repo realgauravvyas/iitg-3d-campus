@@ -482,7 +482,8 @@ class Game {
     document.querySelectorAll('[data-start]').forEach((b) => (b.onclick = () => this.start(b.dataset.start)));
     document.getElementById('b-pass').onclick = () => this.onestop.open('profile');
     window.addEventListener('keydown', (e) => {
-      if (this.mode === 'title' && e.code === 'Enter' && !document.getElementById('menu').hidden && !this.onestop?.isOpen()) this.start('walk');
+      const nativeControl = e.target?.closest?.('button, a[href], [role="button"]');
+      if (this.mode === 'title' && e.code === 'Enter' && !nativeControl && !document.getElementById('menu').hidden && !this.onestop?.isOpen()) this.start('walk');
       if (e.code === 'KeyO' && this.mode === 'title' && !document.getElementById('menu').hidden && !this.onestop?.isOpen() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) this.onestop.open('profile');
       if (e.code === 'F1') { e.preventDefault(); if (!document.getElementById('guide').hidden) this.ui.closeAll(); else if (this.mode !== 'title' || !document.getElementById('menu').hidden) this.gameGuide.open(this.mode !== 'title' && this.gameGuide.infoOpen ? this.gameGuide.last?.id : undefined); }
       if (e.code === 'Escape' && this.mode === 'title' && this.onestop?.isOpen()) { this.onestop.close(); return; }     // the OneStop form on the title screen

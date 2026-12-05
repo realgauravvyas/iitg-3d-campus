@@ -120,11 +120,27 @@ export class Avatar {
   }
 
   setLook(look) {
-    this.look = { ...DEFAULT_LOOK, ...look };
+    const next = { ...DEFAULT_LOOK, ...look };
+    // Height is a root transform, not a geometry change: dragging its slider should be cheap.
+    if (this.look && Object.keys(next).every((k) => k === 'height' || Object.is(next[k], this.look[k]))) {
+      this.look = next;
+      this.root.scale.setScalar(next.height / 1.75);
+      return;
+    }
+    this.look = next;
+    const materials = new Set(), maps = new Set();
     while (this.root.children.length) {
       const c = this.root.children.pop();
-      c.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } });
+      c.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          if (m !== sharedNpcMat) { materials.add(m); if (m.map) maps.add(m.map); }
+        }
+      });
     }
+    maps.forEach((m) => m.dispose());
+    materials.forEach((m) => m.dispose());
     this.build();
   }
 

@@ -6,7 +6,6 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 
 const GradeShader = {
   uniforms: {
@@ -42,6 +41,8 @@ export class PostFX {
     this.r = renderer; this.scene = scene; this.camera = camera;
     this.enabled = quality !== 'low';
     this.hidden = [];
+    // Low renders directly; do not allocate an entire unused post-processing chain.
+    if (!this.enabled) return;
     const size = renderer.getSize(new THREE.Vector2());
     const pr = renderer.getPixelRatio();
     const rt = new THREE.WebGLRenderTarget(size.x * pr, size.y * pr, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 2 });
@@ -62,9 +63,6 @@ export class PostFX {
     // add the glow to colour only: keep the scene's alpha (the see-through video screens)
     Object.assign(this.bloom.blendMaterial, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     this.composer.addPass(this.bloom);
-    this.bokeh = new BokehPass(scene, camera, { focus: 12, aperture: 0.004, maxblur: 0.008 });
-    this.bokeh.enabled = false;
-    this.composer.addPass(this.bokeh);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -74,6 +72,7 @@ export class PostFX {
   keepOutOfAO(...objs) { this.hidden.push(...objs); }
 
   resize() {
+    if (!this.enabled) return;
     const size = this.r.getSize(new THREE.Vector2());
     this.composer.setPixelRatio(this.r.getPixelRatio());
     this.composer.setSize(size.x, size.y);
@@ -82,6 +81,7 @@ export class PostFX {
 
   /** Per-frame look: bloom + grade follow time of day and weather. */
   setLook({ night = 0, gold = 0, dark = 0, fade = 0, inside = false, filter = 'none' }) {
+    if (!this.enabled) return;
     const b = this.bloom;
     b.threshold = inside ? 1.1 : THREE.MathUtils.lerp(1.5, 0.9, night);
     b.strength = inside ? 0.3 : THREE.MathUtils.lerp(0.18, 0.42, night) + gold * 0.06;

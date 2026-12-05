@@ -38,11 +38,11 @@ export class Polish {
     this.objT = 0;
     // the walkthrough: only for new players
     this.steps = [
-      { id: 'move', text: 'Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk and the mouse to look around', done: () => (game.walked || 0) > 10 },
+      { id: 'move', text: game.ui.touch ? 'Use the left joystick to walk and drag the right side to look around' : 'Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk and the mouse to look around', done: () => (game.walked || 0) > 10 },
       { id: 'rhino', text: 'Walk up the road to the Rhino statue', lm: 'rhino', done: () => P.discovered.has('rhino') },
-      { id: 'cycle', text: 'Borrow a cycle from a stand (<kbd>E</kbd>) or press <kbd>B</kbd> for your own', done: () => game.mode === 'bike' },
+      { id: 'cycle', text: game.ui.touch ? 'Tap <b>E</b> beside a cycle stand, or tap <b>Bike</b> for your own' : 'Borrow a cycle from a stand (<kbd>E</kbd>) or press <kbd>B</kbd> for your own', done: () => game.mode === 'bike' },
       { id: 'admin', text: 'Ride to the Administrative Building and its flag lawn', lm: 'admin', done: () => P.discovered.has('admin') },
-      { id: 'planner', text: 'Press <kbd>Tab</kbd> to open the campus planner', done: () => this.flags.plannerSeen },
+      { id: 'planner', text: game.ui.touch ? 'Tap <b>Plan</b> to open the campus planner' : 'Press <kbd>Tab</kbd> to open the campus planner', done: () => this.flags.plannerSeen },
     ];
     this.step = this.flags.onboarded ? this.steps.length : this.flags.step || 0;
     // talk to anyone
@@ -98,7 +98,7 @@ export class Polish {
     const nx = W.landmarks.filter((l) => !P.discovered.has(l.id)).map((l) => ({ l, d: Math.hypot(l.wx - g.player.pos.x, l.wz - g.player.pos.z) })).sort((a, b) => a.d - b.d)[0];
     if (nx) return { text: `Discover: ${nx.l.name}`, x: nx.l.wx, z: nx.l.wz };
     const nm = nextMeal(h);
-    return { text: `Free time! ${nm.name} is at ${fmtH(nm.from)} · press <kbd>Tab</kbd> for events and jobs` };
+    return { text: `Free time! ${nm.name} is at ${fmtH(nm.from)} · ${g.ui.touch ? 'tap <b>Plan</b>' : 'press <kbd>Tab</kbd>'} for events and jobs` };
   }
 
   update(dt) {
@@ -138,7 +138,7 @@ export class Polish {
       else if (g.guide.target?.name === 'objective') g.guide.clear();                 // (only the way to this objective: other guides, a delivery's, stay)
     }
     el.hidden = false;
-    el.innerHTML = `<b>▸</b> ${o.text}${meta}${o.x != null ? ` <span class="meta"><kbd>Q</kbd> ${this.wayOn ? 'hide' : 'show'} the way</span>` : ''}`;
+    el.innerHTML = `<b>▸</b> ${o.text}${meta}${o.x != null ? (g.ui.touch ? ` <span class="meta"><b>Way</b> ${this.wayOn ? 'hides' : 'shows'} the route</span>` : ` <span class="meta"><kbd>Q</kbd> ${this.wayOn ? 'hide' : 'show'} the way</span>`) : ''}`;
     if (Object.keys(this._pc || {}).length > 40) this._pc = {};
   }
 

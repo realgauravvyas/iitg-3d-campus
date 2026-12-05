@@ -14,12 +14,16 @@ export class Input {
     this.pad = { x: 0, y: 0, on: false, prev: [] };
     this.capture = null;             // waiting for a key to bind
 
-    const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
+    const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || e.target?.isContentEditable;
+    const nativeKeys = ['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     window.addEventListener('keydown', (e) => {
       if (typing(e)) return;
       if (this.capture) { e.preventDefault(); const f = this.capture; this.capture = null; f(e.code); return; }
-      if (e.code === 'Tab') e.preventDefault();
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      const nativeControl = e.target?.closest?.('button, a[href], [role="button"]');
+      const overlayOpen = !!document.querySelector('.overlay:not([hidden])');
+      // Do not turn normal keyboard navigation / button activation into gameplay input.
+      if (nativeKeys.includes(e.code) && (nativeControl || overlayOpen)) return;
+      if (nativeKeys.includes(e.code)) e.preventDefault();
       const code = this.remap[e.code] || e.code;
       if (!this.keys.has(code)) this.hits.add(code);
       this.keys.add(code);

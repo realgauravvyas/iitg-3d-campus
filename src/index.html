@@ -1,9 +1,7 @@
 <title>IITG Campus 3D — v4.0</title>
 <meta name="description" content="Explore a 3D model of the IIT Guwahati campus on foot, by bicycle, campus bus or drone.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600&family=Teko:wght@400;500;600&display=swap">
 <style>
+/* INLINE_FONTS */
 :root {
   color-scheme: dark;
   --ink: #0d2123;
@@ -545,11 +543,16 @@ body.calm.warp #hud::before, body.calm #fxburst { display: none; }
   #getout { bottom: auto; top: 196px; font-size: 13px; }
   #card { bottom: 215px; }
 }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+body.calm #fxflash, body.calm .float { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .toast, .float, #info, #rec b, #fxflash, #fxburst i, body.warp #hud::before { animation: none !important; }
+  #fxburst { display: none; }
+  .btn, .tile, .chipgrid button, .g-card, .swtch i, .swtch i::after { transition: none !important; }
+}
 </style>
 
 <div id="app">
-  <canvas id="c" aria-label="3D view of the IIT Guwahati campus"></canvas>
+  <canvas id="c" tabindex="-1" aria-label="3D view of the IIT Guwahati campus"></canvas>
   <div id="fade"></div>
   <div id="subtitle" hidden></div>
 
@@ -678,6 +681,8 @@ body.calm.warp #hud::before, body.calm #fxburst { display: none; }
         <button data-key="KeyM" aria-label="Map">Map</button>
         <button data-key="KeyT" aria-label="Bus tour">Bus</button>
         <button data-key="KeyG" aria-label="Drone">Drone</button>
+        <button data-key="KeyQ" aria-label="Show or hide the way to your objective">Way</button>
+        <button data-key="Tab" aria-label="Campus planner">Plan</button>
       </div>
     </div>
   </div>

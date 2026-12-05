@@ -45,17 +45,20 @@ const card = (title, note, ...rows) => `<section class="card"><h3>${title}</h3>$
 /** open (or refresh) the pause menu on a tab */
 export function openPause(ui, tab) {
   const g = ui.g;
+  const wasHidden = $('pause').hidden;
   $('pause').hidden = false;
   if (tab) ui.pauseTab = tab;
   const cur = (ui.pauseTab = TABS.some((t) => t[0] === ui.pauseTab) ? ui.pauseTab : 'game');
   $('pause-ver').textContent = VERSION_LABEL;
   $('pause-title').textContent = TITLES[cur];
   const nav = $('pause-nav');
+  const hadFocus = nav.contains(document.activeElement);
   nav.innerHTML = TABS.map(([id, name, k]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === cur}">${ICONS[id]}<span>${name}</span>${k ? `<kbd class="kb">${k}</kbd>` : ''}</button>`).join('');
   nav.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => {
     if (b.dataset.tab === 'guide') { ui.openGuide(); return; }
     ui.pauseTab = b.dataset.tab; openPause(ui);
   }));
+  if (wasHidden || hadFocus) nav.querySelector(`[data-tab="${cur}"]`)?.focus();
   const pane = $('pause-pane');
   const keep = pane.scrollTop;
   pane.innerHTML = (PANES[cur] || PANES.game)(ui, g);
