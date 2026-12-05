@@ -29,7 +29,7 @@ const recordingStarted = await ev(() => {
   return true;
 });
 if (recordingStarted) {
-  await page.waitForFunction(() => !window.__game.capture.rec, { timeout: 15000 });
+  await page.waitForFunction(() => !window.__game.capture.rec, { timeout: Number(process.env.QA_RECORD_TIMEOUT) || 15000 });
   const recording = await ev(() => {
     MediaStreamTrack.prototype.stop = MediaStreamTrack.prototype.__qaOriginalStop || MediaStreamTrack.prototype.stop;
     const C = window.__game.capture;

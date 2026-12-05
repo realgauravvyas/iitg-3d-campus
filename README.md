@@ -216,7 +216,7 @@ npm run screenshots    # retake the pictures in docs/images
 - **People** (`npc-audit.mjs`): tens of thousands of samples; nobody walks through a building or into water.
 - **Drawing budget** (`perf.mjs`): the draw calls and triangles in the busiest views (the first view, the Academic area, the View Point ...) stay under a budget, far trees come in three levels of detail and small far things have a draw distance. Counted, not timed, so it means the same on every computer.
 
-The browser checks need Node 22.12 or newer (for puppeteer-core) and Google Chrome, Chromium or Edge; set `CHROME_PATH` if yours is in an unusual place. GitHub Actions runs the build, logic, offline and resource/keyboard checks on pushes to `main` and on pull requests (`.github/workflows/ci.yml`).
+The browser checks need Node 22.12 or newer (for puppeteer-core) and Google Chrome, Chromium or Edge; set `CHROME_PATH` if yours is in an unusual place. GitHub Actions runs the build and logic tests on pushes to `main` and on pull requests. To run the slower software-rendered offline and resource/keyboard checks there too, use **Actions → CI → Run workflow**; locally they are always included in `npm test` (see `.github/workflows/ci.yml`).
 
 ## Project layout
 

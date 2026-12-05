@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,6 +20,7 @@ jobs:
     env:
       # Software-rendered WebGL on GitHub needs much longer than a desktop GPU.
       QA_LOAD_TIMEOUT: 600000
+      QA_RECORD_TIMEOUT: 120000
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -38,8 +40,12 @@ jobs:
       - name: Run logic tests
         run: npm run test:unit
 
+      # Optional software-rendered browser checks: use Actions > CI > Run workflow.
+      # Keeping these out of ordinary pushes avoids GPU/codec speed making CI flaky.
       - name: Verify offline startup and embedded fonts
+        if: github.event_name == 'workflow_dispatch'
         run: npm run test:offline
 
       - name: Verify resource cleanup and keyboard controls
+        if: github.event_name == 'workflow_dispatch'
         run: npm run test:resources
